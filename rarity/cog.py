@@ -19,7 +19,6 @@ log = logging.getLogger("ballsdex.packages.rarity")
 ITEMS_PER_PAGE = 2 # How many tiers are shown on a page
 # INTEGER
 
-
 class RarityView(discord.ui.LayoutView):
     """A simple embed paginator for Discord."""
 
@@ -53,13 +52,10 @@ class Rarity(commands.Cog):
         )
 
     @staticmethod
-    def _format_percentage(value: float) -> str:
+    def _format_rarity(value: float) -> str:
         percentage = value * 100
-        if percentage == 0:
-            return "0%"
-        if percentage >= 1:
-            return f"{percentage:.2f}".rstrip("0").rstrip(".") + "%"
-        return f"{percentage:.4f}".rstrip("0").rstrip(".") + "%"
+        percentage = f"{percentage:.{2 if percentage >= 1 else 4}f}".rstrip("0").rstrip(".")
+        return f"{percentage}% - 1/{round(1 / value)}"
 
     def _format_special_emoji(self, special) -> str:
         if not special.emoji:
@@ -140,7 +136,7 @@ class Rarity(commands.Cog):
         reverse: bool = False,
     ):
         """
-        Show the rarity list of the collectibles
+        Show the rarity list of the dex
         
         Parameters
         ----------
@@ -160,7 +156,7 @@ class Rarity(commands.Cog):
             
             from settings.models import settings
 
-            balls_rarity_list_title = f"{settings.plural_collectible_name.title()} Rarity List"
+            balls_rarity_list_title = f"{settings.bot_name} Rarity List"
             specials_rarity_list_title = "Specials Rarity List"
             
             if sum(parameter is not None for parameter in (countryball, special, tier)) + int(specials) > 1:
@@ -180,7 +176,7 @@ class Rarity(commands.Cog):
                     )
                     return
 
-                text = f"# {specials_rarity_list_title}\n### ∥ {self._format_percentage(special.rarity)}\n{self._get_special_line(special)}\n"
+                text = f"# {specials_rarity_list_title}\n### ∥ {self._format_rarity(special.rarity)}\n{self._get_special_line(special)}\n"
                 view = discord.ui.LayoutView()
                 container = discord.ui.Container()
                 text_display = discord.ui.TextDisplay(text)
@@ -205,7 +201,7 @@ class Rarity(commands.Cog):
                 all_entries = []
                 percentage_to_specials = {}
                 for event in sorted_specials:
-                    percentage = self._format_percentage(event.rarity)
+                    percentage = self._format_rarity(event.rarity)
                     percentage_to_specials.setdefault(percentage, []).append(event)
 
                 for percentage, events in percentage_to_specials.items():
@@ -346,12 +342,6 @@ class Rarity(commands.Cog):
 
             await self._send_text_menu(interaction, balls_rarity_list_title, all_entries)
 
-        except Exception as e:
-            log.error(f"Error in rarity command: {e}", exc_info=True)
-            try:
-                await interaction.followup.send(
-                    "An error occurred while fetching the rarity list. Please try again later.",
-                    ephemeral=True
-                )
-            except Exception as followup_error:
-                log.error(f"Failed to send error message to user: {followup_error}")
+        except Exception:
+            log.exception("Error building rarity list")
+            raise
